@@ -5,13 +5,17 @@ An Android app for keeping a monthly budget in Uganda shillings. You record mone
 Kotlin · Jetpack Compose (Material 3) · Room · ViewModel + StateFlow · JUnit
 
 <p>
-  <img src="docs/overview.jpg" width="220" alt="Month overview with spending per category">
-  <img src="docs/entries.jpg" width="220" alt="Entries grouped by day">
-  <img src="docs/add.jpg" width="220" alt="Adding an expense">
-  <img src="docs/budgets.jpg" width="220" alt="Monthly budgets per category">
+  <img src="docs/intro.jpg" width="200" alt="Intro screen with the logo and slogan: Every shilling, planned.">
+  <img src="docs/overview.jpg" width="200" alt="Month overview: what is left, daily allowance, shopping list and spending per category">
+  <img src="docs/list.jpg" width="200" alt="Shopping list for the month with rough prices, bought items ticked off">
+</p>
+<p>
+  <img src="docs/entries.jpg" width="200" alt="Entries grouped by day">
+  <img src="docs/add.jpg" width="200" alt="Adding an expense with an amount typed as 12.5k">
+  <img src="docs/budgets.jpg" width="200" alt="Monthly budgets per category">
 </p>
 
-<sub>Screenshots from an Android 16 emulator with sample data.</sub>
+<sub>Screenshots from an Android 16 emulator with sample data, December 2026.</sub>
 
 ## Features
 
