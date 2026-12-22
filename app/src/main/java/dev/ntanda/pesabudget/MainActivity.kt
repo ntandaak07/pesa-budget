@@ -89,6 +89,7 @@ private fun App(vm: BudgetViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(Tab.OVERVIEW) }
     var adding by rememberSaveable { mutableStateOf(false) }
+    var editingEntry by remember { mutableStateOf<dev.ntanda.pesabudget.domain.Entry?>(null) }
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -134,7 +135,7 @@ private fun App(vm: BudgetViewModel = viewModel()) {
     ) { padding ->
         when (tab) {
             Tab.OVERVIEW -> OverviewScreen(state, padding)
-            Tab.ENTRIES -> EntriesScreen(state, padding) { vm.delete(it.id) }
+            Tab.ENTRIES -> EntriesScreen(state, padding, onEdit = { editingEntry = it }) { vm.delete(it.id) }
             Tab.BUDGETS -> BudgetsScreen(state, padding, vm::setBudget) {
                 vm.copyLastMonth { n ->
                     Toast.makeText(context, if (n == 0) "Nothing to copy" else "Copied $n budgets", Toast.LENGTH_SHORT).show()
@@ -152,7 +153,9 @@ private fun App(vm: BudgetViewModel = viewModel()) {
                 },
                 padding = padding,
                 onStarter = vm::addStarterList,
-                onEstimate = vm::setShopEstimate,
+                month = state.month,
+                onEdit = vm::updateShopItem,
+                onEditBought = vm::updateBought,
                 onBought = { id, paid ->
                     val name = state.shop.firstOrNull { it.id == id }?.name ?: "Item"
                     val saved = vm.markBought(id, paid)
@@ -174,14 +177,20 @@ private fun App(vm: BudgetViewModel = viewModel()) {
     }
 
     if (adding && tab == Tab.LIST) {
-        AddShopItemDialog(onDismiss = { adding = false }) { name, estimate ->
+        AddShopItemDialog(onDismiss = { adding = false }, onSave = { name, estimate, _ ->
             vm.addShopItem(name, estimate)
             adding = false
-        }
+        })
     } else if (adding) {
         AddEntryDialog(onDismiss = { adding = false }) { amount, category, note, date ->
             vm.add(amount, category, note, date)
             adding = false
+        }
+    }
+    editingEntry?.let { e ->
+        AddEntryDialog(initial = e, onDismiss = { editingEntry = null }) { amount, category, note, date ->
+            vm.updateEntry(e.id, amount, category, note, date)
+            editingEntry = null
         }
     }
 }

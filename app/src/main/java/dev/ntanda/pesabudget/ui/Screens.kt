@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +26,10 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Card
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -227,7 +233,7 @@ private fun CategoryProgress(row: CategoryRow) {
 }
 
 @Composable
-fun EntriesScreen(state: UiState, padding: PaddingValues, onDelete: (Entry) -> Unit) {
+fun EntriesScreen(state: UiState, padding: PaddingValues, onEdit: (Entry) -> Unit, onDelete: (Entry) -> Unit) {
     var confirm by remember { mutableStateOf<Entry?>(null) }
     if (state.entries.isEmpty()) {
         Column(Modifier.fillMaxSize().padding(padding).padding(24.dp)) {
@@ -247,7 +253,7 @@ fun EntriesScreen(state: UiState, padding: PaddingValues, onDelete: (Entry) -> U
             }
             items(entries, key = { it.id }) { e ->
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                    Modifier.fillMaxWidth().clickable { onEdit(e) }.padding(horizontal = 16.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -354,20 +360,23 @@ fun AmountDialog(title: String, initial: Long?, allowClear: Boolean, onDismiss: 
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun AddEntryDialog(onDismiss: () -> Unit, onSave: (Long, Category, String, LocalDate) -> Unit) {
-    var kind by remember { mutableStateOf(Kind.EXPENSE) }
-    var category by remember { mutableStateOf(Category.FOOD) }
-    var amount by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
-    var yesterday by remember { mutableStateOf(false) }
+fun AddEntryDialog(initial: Entry? = null, onDismiss: () -> Unit, onSave: (Long, Category, String, LocalDate) -> Unit) {
+    var kind by remember { mutableStateOf(initial?.kind ?: Kind.EXPENSE) }
+    var category by remember { mutableStateOf(initial?.category ?: Category.FOOD) }
+    var amount by remember { mutableStateOf(initial?.amount?.toString() ?: "") }
+    var note by remember { mutableStateOf(initial?.note ?: "") }
+    var date by remember { mutableStateOf(initial?.date ?: LocalDate.now()) }
+    var picking by remember { mutableStateOf(false) }
+    val today = LocalDate.now()
     val parsed = Money.parse(amount)
     val amountFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { amountFocus.requestFocus() }
+    LaunchedEffect(Unit) { if (initial == null) amountFocus.requestFocus() }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (kind == Kind.EXPENSE) "Add expense" else "Add income") },
+        title = { Text((if (initial != null) "Edit " else "Add ") + if (kind == Kind.EXPENSE) "expense" else "income") },
         text = {
             Column(
                 Modifier.verticalScroll(rememberScrollState()),
@@ -393,20 +402,39 @@ fun AddEntryDialog(onDismiss: () -> Unit, onSave: (Long, Category, String, Local
                 Text("Category", style = MaterialTheme.typography.labelLarge)
                 ChipGrid(Category.of(kind), category) { category = it }
                 OutlinedTextField(value = note, onValueChange = { note = it.take(80) }, label = { Text("Note (optional)") }, singleLine = true)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = !yesterday, onClick = { yesterday = false }, label = { Text("Today") })
-                    FilterChip(selected = yesterday, onClick = { yesterday = true }, label = { Text("Yesterday") })
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = date == today, onClick = { date = today }, label = { Text("Today") })
+                    FilterChip(selected = date == today.minusDays(1), onClick = { date = today.minusDays(1) }, label = { Text("Yesterday") })
+                    FilterChip(
+                        selected = date != today && date != today.minusDays(1),
+                        onClick = { picking = true },
+                        label = { Text(if (date != today && date != today.minusDays(1)) date.format(dayFormat) else "Other day") },
+                    )
                 }
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { parsed?.let { onSave(it, category, note, LocalDate.now().minusDays(if (yesterday) 1 else 0)) } },
+                onClick = { parsed?.let { onSave(it, category, note, date) } },
                 enabled = parsed != null,
             ) { Text("Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+    if (picking) {
+        val zone = java.time.ZoneOffset.UTC
+        val picker = rememberDatePickerState(initialSelectedDateMillis = date.atStartOfDay(zone).toInstant().toEpochMilli())
+        DatePickerDialog(
+            onDismissRequest = { picking = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    picker.selectedDateMillis?.let { date = java.time.Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
+                    picking = false
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } },
+        ) { DatePicker(picker) }
+    }
 }
 
 @Composable

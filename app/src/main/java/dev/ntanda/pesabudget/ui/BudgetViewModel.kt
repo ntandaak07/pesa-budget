@@ -55,6 +55,9 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
 
     fun delete(id: Long) = viewModelScope.launch { repo.delete(id) }
 
+    fun updateEntry(id: Long, amount: Long, category: Category, note: String, date: LocalDate) =
+        viewModelScope.launch { repo.updateEntry(id, amount, category, note, date) }
+
     fun setBudget(category: Category, amount: Long?) = viewModelScope.launch {
         repo.setBudget(month.value, category, amount)
     }
@@ -66,7 +69,9 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     fun addShopItem(name: String, estimate: Long?) = viewModelScope.launch { repo.addShopItem(month.value, name, estimate) }
     fun addStarterList() = viewModelScope.launch { repo.addShopItems(month.value, ShopSummary.MOVE_IN_STARTER) }
     fun moveUnboughtToNext(onDone: (Int) -> Unit) = viewModelScope.launch { onDone(repo.moveUnboughtToNext(month.value)) }
-    fun setShopEstimate(id: Long, estimate: Long?) = viewModelScope.launch { repo.setShopEstimate(id, estimate) }
+    fun updateShopItem(id: Long, name: String, estimate: Long?, month: YearMonth) =
+        viewModelScope.launch { repo.updateShopItem(id, name, estimate, month) }
+    fun updateBought(id: Long, name: String, paid: Long) = viewModelScope.launch { repo.updateBought(id, name, paid) }
     fun markBought(id: Long, paid: Long) = viewModelScope.launch { repo.markBought(id, paid, LocalDate.now()) }
     fun unmarkBought(id: Long) = viewModelScope.launch { repo.unmarkBought(id) }
     fun deleteShopItem(id: Long) = viewModelScope.launch { repo.deleteShopItem(id) }

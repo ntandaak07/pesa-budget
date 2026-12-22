@@ -72,6 +72,10 @@ interface ShopItemDao {
     @Query("SELECT * FROM shop_item WHERE id = :id")
     suspend fun byId(id: Long): ShopItemRow?
 
+    /** The list item whose ticking created this expense, if any. */
+    @Query("SELECT * FROM shop_item WHERE entryId = :entryId")
+    suspend fun byEntry(entryId: Long): ShopItemRow?
+
     @Insert
     suspend fun insert(row: ShopItemRow): Long
 
@@ -92,6 +96,12 @@ interface EntryDao {
 
     @Insert
     suspend fun insert(row: EntryRow): Long
+
+    @Query("SELECT * FROM entry WHERE id = :id")
+    suspend fun byId(id: Long): EntryRow?
+
+    @Update
+    suspend fun update(row: EntryRow)
 
     @Query("DELETE FROM entry WHERE id = :id")
     suspend fun delete(id: Long)
