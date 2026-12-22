@@ -20,6 +20,16 @@ data class ShopSummary(
     val unpriced: Int,
     val spent: Long,
 ) {
+    /**
+     * How far the month's Home setup spending would go past its budget once everything still on the
+     * list is bought at its rough price; null when there is no budget or it fits.
+     */
+    fun overBudgetBy(alreadySpent: Long, budget: Long?): Long? {
+        if (budget == null) return null
+        val over = alreadySpent + stillNeeded - budget
+        return if (over > 0) over else null
+    }
+
     companion object {
         fun of(items: List<ShopItem>): ShopSummary {
             val (done, open) = items.partition { it.bought }

@@ -19,8 +19,12 @@ Kotlin · Jetpack Compose (Material 3) · Room · ViewModel + StateFlow · JUnit
 - **Daily allowance.** The budget left is divided over the days remaining, today included, so you know what a normal day can cost.
 - **Quick entry.** Amounts can be typed the way people say them: `12500`, `12,500`, `12.5k` or `1.2m`. The parsed figure is shown as you type, and fractions of a shilling are refused.
 - **Budgets per month.** Set or remove a limit for any category, and copy last month's limits forward in one tap without overwriting any already set.
-- **Shopping list.** Keep a list of things to buy, such as a move-in list, with rough prices and a running total still to buy. Ticking an item asks what it cost and records it as a Home setup expense in the same transaction; un-ticking takes the expense back out.
+- **Shopping list per month.** Keep a list of things to buy for each month, such as a move-in list, with rough prices and a running total still to buy. Ticking an item asks what it cost and records it as a Home setup expense in the same transaction; un-ticking (or Undo right after) takes the expense back out. Unbought items can move on to next month, and the Overview warns when the list would go past the Home setup budget.
 - **Offline and private.** Everything is stored on the phone in a Room (SQLite) database. There is no account and no network access.
+
+## Design
+
+Orange brand with a wallet-in-a-budget-ring icon (adaptive, with a themed-icon layer), a splash and intro with the slogan *Every shilling, planned.*, and Plus Jakarta Sans throughout, with tabular figures for money. The font is bundled under the SIL Open Font License (`FONT_LICENSE_OFL.txt`).
 
 ## How it's built
 

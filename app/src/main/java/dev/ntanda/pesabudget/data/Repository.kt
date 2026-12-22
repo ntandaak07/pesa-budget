@@ -41,16 +41,21 @@ class Repository(private val db: PesaDb) {
         return copied.size
     }
 
-    fun shopItems(): Flow<List<ShopItem>> = db.shopItems().all().map { rows -> rows.map { it.toItem() } }
+    fun shopItems(month: YearMonth): Flow<List<ShopItem>> =
+        db.shopItems().forMonth(month.toString()).map { rows -> rows.map { it.toItem() } }
 
-    suspend fun addShopItem(name: String, estimate: Long?) {
-        db.shopItems().insert(ShopItemRow(name = name.trim(), estimate = estimate))
+    suspend fun addShopItem(month: YearMonth, name: String, estimate: Long?) {
+        db.shopItems().insert(ShopItemRow(month = month.toString(), name = name.trim(), estimate = estimate))
     }
 
-    suspend fun addShopItems(names: List<String>) {
+    suspend fun addShopItems(month: YearMonth, names: List<String>) {
         val now = System.currentTimeMillis()
-        db.shopItems().insertAll(names.mapIndexed { i, n -> ShopItemRow(name = n, estimate = null, createdAt = now + i) })
+        db.shopItems().insertAll(names.mapIndexed { i, n -> ShopItemRow(month = month.toString(), name = n, estimate = null, createdAt = now + i) })
     }
+
+    /** Moves the month's unbought items to the next month. Returns how many moved. */
+    suspend fun moveUnboughtToNext(month: YearMonth): Int =
+        db.shopItems().moveOpen(month.toString(), month.plusMonths(1).toString())
 
     suspend fun setShopEstimate(id: Long, estimate: Long?) {
         val row = db.shopItems().byId(id) ?: return

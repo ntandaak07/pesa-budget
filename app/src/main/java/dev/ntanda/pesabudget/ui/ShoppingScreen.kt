@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -47,6 +48,9 @@ fun ShoppingScreen(
     items: List<ShopItem>,
     summary: ShopSummary,
     padding: PaddingValues,
+    monthLabel: String,
+    nextMonthLabel: String,
+    onMoveOn: () -> Unit,
     onStarter: () -> Unit,
     onEstimate: (Long, Long?) -> Unit,
     onBought: (Long, Long) -> Unit,
@@ -57,10 +61,11 @@ fun ShoppingScreen(
     var pricing by remember { mutableStateOf<ShopItem?>(null) }
     var undoing by remember { mutableStateOf<ShopItem?>(null) }
     var deleting by remember { mutableStateOf<ShopItem?>(null) }
+    var moving by remember { mutableStateOf(false) }
 
     if (items.isEmpty()) {
         Column(Modifier.fillMaxSize().padding(padding).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Nothing on your list yet.", style = MaterialTheme.typography.titleMedium)
+            Text("Nothing planned for $monthLabel.", style = MaterialTheme.typography.titleMedium)
             Text(
                 "Add things to buy with the + button. When you tick one off, what you paid is recorded as a Home setup expense.",
                 style = MaterialTheme.typography.bodyMedium,
@@ -76,13 +81,16 @@ fun ShoppingScreen(
         contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp),
     ) {
         item {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
+            Card(
+                Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+            ) {
+                Column(Modifier.padding(20.dp)) {
                     Text("Still to buy", style = MaterialTheme.typography.labelLarge)
                     Text(
                         if (summary.stillNeeded > 0) "about ${Money.format(summary.stillNeeded)}" else "${summary.toBuy} items",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.headlineSmall.merge(Figures),
+                        fontWeight = FontWeight.ExtraBold,
                     )
                     Text(
                         "${summary.toBuy} items" + if (summary.unpriced > 0) ", ${summary.unpriced} without a price yet" else "",
@@ -118,6 +126,22 @@ fun ShoppingScreen(
                 ShopRow(i, onCheck = { undoing = i }, onTap = { undoing = i }, onDelete = { deleting = i })
             }
         }
+        if (open.isNotEmpty()) {
+            item {
+                Spacer(Modifier.height(16.dp))
+                OutlinedButton(onClick = { moving = true }) { Text("Move ${open.size} unbought to $nextMonthLabel") }
+            }
+        }
+    }
+
+    if (moving) {
+        AlertDialog(
+            onDismissRequest = { moving = false },
+            title = { Text("Move to $nextMonthLabel?") },
+            text = { Text("The ${open.size} items not bought yet move to $nextMonthLabel's list. Bought items stay in $monthLabel.") },
+            confirmButton = { TextButton(onClick = { onMoveOn(); moving = false }) { Text("Move") } },
+            dismissButton = { TextButton(onClick = { moving = false }) { Text("Cancel") } },
+        )
     }
 
     paying?.let { i ->

@@ -18,7 +18,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -27,6 +26,8 @@ data class UiState(
     val entries: List<Entry>,
     val budgets: Map<Category, Long>,
     val report: MonthReport,
+    val shop: List<ShopItem> = emptyList(),
+    val shopSummary: ShopSummary = ShopSummary.of(emptyList()),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -36,8 +37,8 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     private val month = MutableStateFlow(YearMonth.now())
 
     val state: StateFlow<UiState> = month.flatMapLatest { m ->
-        combine(repo.entries(m), repo.budgets(m)) { entries, budgets ->
-            UiState(m, entries, budgets, MonthReport.build(m, entries, budgets, LocalDate.now()))
+        combine(repo.entries(m), repo.budgets(m), repo.shopItems(m)) { entries, budgets, shop ->
+            UiState(m, entries, budgets, MonthReport.build(m, entries, budgets, LocalDate.now()), shop, ShopSummary.of(shop))
         }
     }.stateIn(
         viewModelScope,
@@ -62,12 +63,9 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
         onDone(repo.copyBudgetsFromPrevious(month.value))
     }
 
-    val shopping: StateFlow<Pair<List<ShopItem>, ShopSummary>> = repo.shopItems()
-        .map { it to ShopSummary.of(it) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList<ShopItem>() to ShopSummary.of(emptyList()))
-
-    fun addShopItem(name: String, estimate: Long?) = viewModelScope.launch { repo.addShopItem(name, estimate) }
-    fun addStarterList() = viewModelScope.launch { repo.addShopItems(ShopSummary.MOVE_IN_STARTER) }
+    fun addShopItem(name: String, estimate: Long?) = viewModelScope.launch { repo.addShopItem(month.value, name, estimate) }
+    fun addStarterList() = viewModelScope.launch { repo.addShopItems(month.value, ShopSummary.MOVE_IN_STARTER) }
+    fun moveUnboughtToNext(onDone: (Int) -> Unit) = viewModelScope.launch { onDone(repo.moveUnboughtToNext(month.value)) }
     fun setShopEstimate(id: Long, estimate: Long?) = viewModelScope.launch { repo.setShopEstimate(id, estimate) }
     fun markBought(id: Long, paid: Long) = viewModelScope.launch { repo.markBought(id, paid, LocalDate.now()) }
     fun unmarkBought(id: Long) = viewModelScope.launch { repo.unmarkBought(id) }

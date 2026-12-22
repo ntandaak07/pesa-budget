@@ -1,6 +1,8 @@
 package dev.ntanda.pesabudget.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,6 +24,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
@@ -38,6 +41,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.StrokeCap
@@ -64,31 +70,9 @@ fun OverviewScreen(state: UiState, padding: PaddingValues) {
         contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("Left this month", style = MaterialTheme.typography.labelLarge)
-                    Text(
-                        Money.format(r.net),
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = if (r.net < 0) Bad else MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Figure("In", Money.format(r.income))
-                        Figure("Out", Money.format(r.spent))
-                        Figure("Budget", if (r.totalBudget > 0) Money.format(r.totalBudget) else "—")
-                    }
-                    r.dailyAllowance?.let {
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            "You can spend about ${Money.format(it)} a day for the rest of the month.",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                }
-            }
+        item { Hero(r) }
+        if (state.shop.isNotEmpty()) {
+            item { ShoppingCard(state) }
         }
         if (r.overBudget.isNotEmpty()) {
             item {
@@ -100,19 +84,105 @@ fun OverviewScreen(state: UiState, padding: PaddingValues) {
                 )
             }
         }
-        item { Text("Spending by category", style = MaterialTheme.typography.titleMedium) }
-        if (r.rows.isEmpty()) {
-            item { Text("Nothing spent yet this month. Add an expense with the + button.") }
+        item {
+            Text(
+                "Spending by category",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(top = 4.dp),
+            )
         }
-        items(r.rows, key = { it.category }) { CategoryProgress(it) }
+        item {
+            Card(
+                Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    if (r.rows.isEmpty()) {
+                        Text("Nothing spent yet this month. Add an expense with the + button.", style = MaterialTheme.typography.bodyMedium)
+                    }
+                    r.rows.forEach { CategoryProgress(it) }
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun Figure(label: String, value: String) {
+private fun Hero(r: dev.ntanda.pesabudget.domain.MonthReport) {
+    val onHero = Color.White
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.extraLarge)
+            .background(Brush.linearGradient(listOf(Color(0xFFF76B1C), Color(0xFFD9480F))))
+            .padding(20.dp)
+    ) {
+        Text("Left this month", style = MaterialTheme.typography.labelLarge, color = onHero.copy(alpha = 0.85f))
+        Text(
+            Money.format(r.net),
+            style = MaterialTheme.typography.headlineLarge.merge(Figures),
+            fontWeight = FontWeight.ExtraBold,
+            color = onHero,
+        )
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            HeroFigure("In", Money.format(r.income))
+            HeroFigure("Out", Money.format(r.spent))
+            HeroFigure("Budget", if (r.totalBudget > 0) Money.format(r.totalBudget) else "—")
+        }
+        r.dailyAllowance?.let {
+            Spacer(Modifier.height(14.dp))
+            Text(
+                "${Money.format(it)} a day left to spend",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = onHero,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(onHero.copy(alpha = 0.18f))
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun HeroFigure(label: String, value: String) {
     Column {
-        Text(label, style = MaterialTheme.typography.labelMedium)
-        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f))
+        Text(value, style = MaterialTheme.typography.bodyMedium.merge(Figures), fontWeight = FontWeight.Bold, color = Color.White)
+    }
+}
+
+@Composable
+private fun ShoppingCard(state: UiState) {
+    val s = state.shopSummary
+    val homeRow = state.report.rows.firstOrNull { it.category == Category.HOME_SETUP }
+    val over = s.overBudgetBy(homeRow?.spent ?: 0, state.budgets[Category.HOME_SETUP])
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Shopping list", style = MaterialTheme.typography.labelLarge)
+            Text(
+                if (s.toBuy == 0) "All ${s.bought} bought"
+                else "${s.toBuy} to buy" + if (s.stillNeeded > 0) ", about ${Money.format(s.stillNeeded)}" else "",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            if (s.bought > 0 && s.toBuy > 0) {
+                Text("${s.bought} bought for ${Money.format(s.spent)}", style = MaterialTheme.typography.bodySmall)
+            }
+            over?.let {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Buying the rest goes about ${Money.format(it)} over your Home setup budget.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Warn,
+                )
+            }
+        }
     }
 }
 
@@ -130,7 +200,7 @@ private fun CategoryProgress(row: CategoryRow) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(row.category.label, fontWeight = FontWeight.Medium)
+            Text(row.category.label, style = MaterialTheme.typography.titleSmall)
             Text(
                 if (row.budget != null) "${Money.format(row.spent)} of ${Money.format(row.budget)}" else Money.format(row.spent),
                 style = MaterialTheme.typography.bodySmall,
@@ -139,7 +209,7 @@ private fun CategoryProgress(row: CategoryRow) {
         Spacer(Modifier.height(4.dp))
         LinearProgressIndicator(
             progress = { row.used.coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth().height(6.dp),
+            modifier = Modifier.fillMaxWidth().height(8.dp),
             color = color,
             trackColor = MaterialTheme.colorScheme.outlineVariant,
             strokeCap = StrokeCap.Round,

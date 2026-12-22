@@ -2,6 +2,7 @@ package dev.ntanda.pesabudget.data
 
 import android.content.Context
 import androidx.room.AutoMigration
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -13,10 +14,13 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Update
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import dev.ntanda.pesabudget.domain.Category
 import dev.ntanda.pesabudget.domain.Entry
 import dev.ntanda.pesabudget.domain.ShopItem
 import java.time.LocalDate
+import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "entry", indices = [Index("epochDay")])
@@ -42,9 +46,11 @@ data class BudgetRow(
  * Something to buy. Ticking it off records the price paid as a Home setup expense; [entryId] is that
  * expense, so un-ticking can take it back out.
  */
-@Entity(tableName = "shop_item")
+@Entity(tableName = "shop_item", indices = [Index("month")])
 data class ShopItemRow(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** The month it is planned for ("2026-12"), like budgets. */
+    @ColumnInfo(defaultValue = "") val month: String,
     val name: String,
     val estimate: Long?,
     val paid: Long? = null,
@@ -56,8 +62,12 @@ data class ShopItemRow(
 
 @Dao
 interface ShopItemDao {
-    @Query("SELECT * FROM shop_item ORDER BY paid IS NOT NULL, createdAt, id")
-    fun all(): Flow<List<ShopItemRow>>
+    @Query("SELECT * FROM shop_item WHERE month = :month ORDER BY paid IS NOT NULL, createdAt, id")
+    fun forMonth(month: String): Flow<List<ShopItemRow>>
+
+    /** Moves what is still to buy from one month to another; returns how many moved. */
+    @Query("UPDATE shop_item SET month = :to WHERE month = :from AND paid IS NULL")
+    suspend fun moveOpen(from: String, to: String): Int
 
     @Query("SELECT * FROM shop_item WHERE id = :id")
     suspend fun byId(id: Long): ShopItemRow?
@@ -107,7 +117,7 @@ interface BudgetDao {
 
 @Database(
     entities = [EntryRow::class, BudgetRow::class, ShopItemRow::class],
-    version = 2,
+    version = 3,
     autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 abstract class PesaDb : RoomDatabase() {
@@ -120,8 +130,26 @@ abstract class PesaDb : RoomDatabase() {
 
         fun get(context: Context): PesaDb = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, PesaDb::class.java, "pesa.db")
+                .addMigrations(MIGRATION_2_3)
                 .build()
                 .also { instance = it }
         }
+    }
+}
+
+/**
+ * Shopping list items get a month. Bought ones take the month of the expense they created; the rest
+ * go to the current month, which is when they were all written down.
+ */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `shop_item` ADD COLUMN `month` TEXT NOT NULL DEFAULT ''")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_shop_item_month` ON `shop_item` (`month`)")
+        db.execSQL("UPDATE `shop_item` SET `month` = ?", arrayOf<Any>(YearMonth.now().toString()))
+        db.execSQL(
+            """UPDATE `shop_item` SET `month` =
+                 (SELECT strftime('%Y-%m', e.epochDay * 86400, 'unixepoch') FROM `entry` e WHERE e.id = `shop_item`.entryId)
+               WHERE entryId IS NOT NULL AND EXISTS (SELECT 1 FROM `entry` e WHERE e.id = `shop_item`.entryId)"""
+        )
     }
 }
