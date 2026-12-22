@@ -19,6 +19,7 @@ enum class Category(val label: String, val kind: Kind) {
     HEALTH("Health", Kind.EXPENSE),
     FAMILY("Family support", Kind.EXPENSE),
     SAVINGS("Savings", Kind.EXPENSE),
+    HOME_SETUP("Home setup", Kind.EXPENSE),
     OTHER("Other", Kind.EXPENSE);
 
     companion object {

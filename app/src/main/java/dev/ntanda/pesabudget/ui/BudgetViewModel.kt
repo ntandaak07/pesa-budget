@@ -8,6 +8,8 @@ import dev.ntanda.pesabudget.data.Repository
 import dev.ntanda.pesabudget.domain.Category
 import dev.ntanda.pesabudget.domain.Entry
 import dev.ntanda.pesabudget.domain.MonthReport
+import dev.ntanda.pesabudget.domain.ShopItem
+import dev.ntanda.pesabudget.domain.ShopSummary
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -16,6 +18,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -58,4 +61,15 @@ class BudgetViewModel(app: Application) : AndroidViewModel(app) {
     fun copyLastMonth(onDone: (Int) -> Unit) = viewModelScope.launch {
         onDone(repo.copyBudgetsFromPrevious(month.value))
     }
+
+    val shopping: StateFlow<Pair<List<ShopItem>, ShopSummary>> = repo.shopItems()
+        .map { it to ShopSummary.of(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList<ShopItem>() to ShopSummary.of(emptyList()))
+
+    fun addShopItem(name: String, estimate: Long?) = viewModelScope.launch { repo.addShopItem(name, estimate) }
+    fun addStarterList() = viewModelScope.launch { repo.addShopItems(ShopSummary.MOVE_IN_STARTER) }
+    fun setShopEstimate(id: Long, estimate: Long?) = viewModelScope.launch { repo.setShopEstimate(id, estimate) }
+    fun markBought(id: Long, paid: Long) = viewModelScope.launch { repo.markBought(id, paid, LocalDate.now()) }
+    fun unmarkBought(id: Long) = viewModelScope.launch { repo.unmarkBought(id) }
+    fun deleteShopItem(id: Long) = viewModelScope.launch { repo.deleteShopItem(id) }
 }

@@ -1,7 +1,9 @@
 package dev.ntanda.pesabudget.data
 
+import androidx.room.withTransaction
 import dev.ntanda.pesabudget.domain.Category
 import dev.ntanda.pesabudget.domain.Entry
+import dev.ntanda.pesabudget.domain.ShopItem
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
@@ -38,4 +40,40 @@ class Repository(private val db: PesaDb) {
         db.budgets().upsertAll(copied)
         return copied.size
     }
+
+    fun shopItems(): Flow<List<ShopItem>> = db.shopItems().all().map { rows -> rows.map { it.toItem() } }
+
+    suspend fun addShopItem(name: String, estimate: Long?) {
+        db.shopItems().insert(ShopItemRow(name = name.trim(), estimate = estimate))
+    }
+
+    suspend fun addShopItems(names: List<String>) {
+        val now = System.currentTimeMillis()
+        db.shopItems().insertAll(names.mapIndexed { i, n -> ShopItemRow(name = n, estimate = null, createdAt = now + i) })
+    }
+
+    suspend fun setShopEstimate(id: Long, estimate: Long?) {
+        val row = db.shopItems().byId(id) ?: return
+        db.shopItems().update(row.copy(estimate = estimate))
+    }
+
+    /** Ticks an item off and records what it cost as a Home setup expense, in one go. */
+    suspend fun markBought(id: Long, paid: Long, date: LocalDate) = db.withTransaction {
+        val row = db.shopItems().byId(id) ?: return@withTransaction
+        if (row.paid != null) return@withTransaction
+        val entryId = db.entries().insert(
+            EntryRow(amount = paid, category = Category.HOME_SETUP.name, note = row.name, epochDay = date.toEpochDay())
+        )
+        db.shopItems().update(row.copy(paid = paid, entryId = entryId))
+    }
+
+    /** Puts an item back on the list and removes the expense ticking it off created. */
+    suspend fun unmarkBought(id: Long) = db.withTransaction {
+        val row = db.shopItems().byId(id) ?: return@withTransaction
+        row.entryId?.let { db.entries().delete(it) }
+        db.shopItems().update(row.copy(paid = null, entryId = null))
+    }
+
+    /** Removes an item from the list. Money already spent on it stays recorded. */
+    suspend fun deleteShopItem(id: Long) = db.shopItems().delete(id)
 }

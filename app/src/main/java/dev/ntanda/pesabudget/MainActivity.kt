@@ -12,6 +12,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,11 +33,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.ntanda.pesabudget.ui.AddEntryDialog
+import dev.ntanda.pesabudget.ui.AddShopItemDialog
 import dev.ntanda.pesabudget.ui.BudgetViewModel
 import dev.ntanda.pesabudget.ui.BudgetsScreen
 import dev.ntanda.pesabudget.ui.EntriesScreen
 import dev.ntanda.pesabudget.ui.OverviewScreen
 import dev.ntanda.pesabudget.ui.PesaTheme
+import dev.ntanda.pesabudget.ui.ShoppingScreen
 import java.time.format.DateTimeFormatter
 
 class MainActivity : ComponentActivity() {
@@ -51,6 +54,7 @@ private enum class Tab(val label: String, val icon: ImageVector) {
     OVERVIEW("Overview", Icons.Filled.Home),
     ENTRIES("Entries", Icons.AutoMirrored.Filled.List),
     BUDGETS("Budgets", Icons.Filled.Edit),
+    LIST("List", Icons.Filled.ShoppingCart),
 }
 
 private val monthFormat = DateTimeFormatter.ofPattern("MMMM yyyy")
@@ -59,6 +63,7 @@ private val monthFormat = DateTimeFormatter.ofPattern("MMMM yyyy")
 @Composable
 private fun App(vm: BudgetViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val shopping by vm.shopping.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(Tab.OVERVIEW) }
     var adding by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
@@ -66,14 +71,14 @@ private fun App(vm: BudgetViewModel = viewModel()) {
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text(state.month.format(monthFormat)) },
+                title = { Text(if (tab == Tab.LIST) "Shopping list" else state.month.format(monthFormat)) },
                 navigationIcon = {
-                    IconButton(onClick = vm::previousMonth) {
+                    if (tab != Tab.LIST) IconButton(onClick = vm::previousMonth) {
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous month")
                     }
                 },
                 actions = {
-                    IconButton(onClick = vm::nextMonth) {
+                    if (tab != Tab.LIST) IconButton(onClick = vm::nextMonth) {
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next month")
                     }
                 },
@@ -96,7 +101,7 @@ private fun App(vm: BudgetViewModel = viewModel()) {
                 onClick = { adding = true },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
-            ) { Icon(Icons.Filled.Add, contentDescription = "Add entry") }
+            ) { Icon(Icons.Filled.Add, contentDescription = if (tab == Tab.LIST) "Add to list" else "Add entry") }
         },
     ) { padding ->
         when (tab) {
@@ -107,10 +112,25 @@ private fun App(vm: BudgetViewModel = viewModel()) {
                     Toast.makeText(context, if (n == 0) "Nothing to copy" else "Copied $n budgets", Toast.LENGTH_SHORT).show()
                 }
             }
+            Tab.LIST -> ShoppingScreen(
+                items = shopping.first,
+                summary = shopping.second,
+                padding = padding,
+                onStarter = vm::addStarterList,
+                onEstimate = vm::setShopEstimate,
+                onBought = vm::markBought,
+                onUnbought = vm::unmarkBought,
+                onDelete = vm::deleteShopItem,
+            )
         }
     }
 
-    if (adding) {
+    if (adding && tab == Tab.LIST) {
+        AddShopItemDialog(onDismiss = { adding = false }) { name, estimate ->
+            vm.addShopItem(name, estimate)
+            adding = false
+        }
+    } else if (adding) {
         AddEntryDialog(onDismiss = { adding = false }) { amount, category, note, date ->
             vm.add(amount, category, note, date)
             adding = false
